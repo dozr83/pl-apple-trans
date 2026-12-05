@@ -1,0 +1,43 @@
+# Author: dozr83 (https://github.com/dozr83)
+# Release automation: build the dylib on GitHub's macOS runner and
+# publish it as a GitHub Release asset.
+#
+# Two ways to trigger:
+#   1. Push a version tag:      git tag v0.1.0 && git push origin v0.1.0
+#   2. Actions tab -> Release -> Run workflow, then type the version
+#      (e.g. v0.1.0). The tag is created automatically if missing.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. v0.1.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build dylib
+        run: |
+          swift build -c release
+          cp .build/release/libAppleTrans.dylib libAppleTrans.dylib
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          gh release create "$VERSION" libAppleTrans.dylib \
+            --title "$VERSION" \
+            --generate-notes \
+            --notes "libAppleTrans.dylib $VERSION (macOS arm64)"
